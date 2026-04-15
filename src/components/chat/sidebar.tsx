@@ -156,7 +156,7 @@ export function Sidebar({
       <div className="space-y-2 overflow-y-auto pr-1">
         {filtered.length ? (
           filtered.map((conversation) => {
-            const online = onlineUserIds.includes(conversation.partner.id);
+            const online = conversation.partner ? onlineUserIds.includes(conversation.partner.id) : false;
             return (
               <Link
                 key={conversation.conversationId}
@@ -171,13 +171,13 @@ export function Sidebar({
                 <div className="relative">
                   <Avatar 
                     src={conversation.type === "dm" ? conversation.partner?.avatar_url : conversation.avatar_url} 
-                    name={conversation.type === "dm" ? conversation.partner?.username : (conversation.name || "G")} 
+                    name={conversation.type === "dm" ? conversation.partner?.username || "U" : (conversation.name || "G")} 
                   />
                   {conversation.type === "dm" && conversation.partner && (
                     <span
                       className={cn(
                         "absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-slate-950",
-                        onlineUserIds.includes(conversation.partner.id) ? "bg-emerald-400" : "bg-slate-500"
+                        online ? "bg-emerald-400" : "bg-slate-500"
                       )}
                     />
                   )}

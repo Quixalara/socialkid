@@ -22,7 +22,11 @@ export async function generateMetadata({
   };
 }
 
-export default async function ChatPage({ searchParams }: ChatPageProps) {
+export default async function ChatPage({ 
+  searchParams 
+}: { 
+  searchParams: Promise<{ conversation?: string }> 
+}) {
   const supabase = await createClient();
   const {
     data: { user }

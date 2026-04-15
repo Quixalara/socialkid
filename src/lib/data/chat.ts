@@ -4,6 +4,7 @@ import type {
   ConversationPreview,
   DashboardData,
   Message,
+  MessageReaction,
   StatusPostWithAuthor
 } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
@@ -52,6 +53,9 @@ export async function getDashboardData(selectedConversationId?: string | null): 
     throw new Error("Profil utilisateur introuvable");
   }
 
+  const conversationList = conversations ?? [];
+  const relevantConversationIds = conversationList.map(c => c.id);
+
   // 2. Fetch all members, messages, and reactions for these relevant conversations
   const [{ data: allMembers }, { data: allMessages }, { data: allReactions }] = await Promise.all([
     relevantConversationIds.length
@@ -66,7 +70,7 @@ export async function getDashboardData(selectedConversationId?: string | null): 
           .select("*")
           .in("conversation_id", relevantConversationIds)
           .order("created_at", { ascending: true })
-      : Promise.resolve({ data: [] as Message[] }),
+      : Promise.resolve({ data: [] }),
     relevantConversationIds.length
       ? supabase
           .from("message_reactions")

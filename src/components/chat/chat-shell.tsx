@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import type { DashboardData, Message } from "@/lib/types";
 import { createClient } from "@/lib/supabase/browser";
 import { markConversationSeenAction, publishStatusAction, updateConversationThemeAction } from "@/app/actions";
+import { cn } from "@/lib/utils";
 import { GlassCard } from "@/components/glass-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ export function ChatShell({ initialData }: ChatShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [statusImageUrl, setStatusImageUrl] = useState<string | null>(null);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [statusText, setStatusText] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const activeConversation = initialData.conversations.find(
@@ -239,7 +241,7 @@ export function ChatShell({ initialData }: ChatShellProps) {
                 <div className="flex items-center gap-3">
                   <Avatar
                     src={activeConversation.type === "dm" ? activeConversation.partner?.avatar_url : activeConversation.avatar_url}
-                    name={activeConversation.type === "dm" ? activeConversation.partner?.username : (activeConversation.name || "G")}
+                    name={activeConversation.type === "dm" ? activeConversation.partner?.username || "U" : (activeConversation.name || "G")}
                     className="h-12 w-12"
                   />
                   <div>
@@ -308,7 +310,6 @@ export function ChatShell({ initialData }: ChatShellProps) {
                 <MessageInput
                   conversationId={activeConversation.conversationId}
                   onTyping={(value) => {
-                    setTyping(false);
                     void publishTypingState(value);
                   }}
                 />
