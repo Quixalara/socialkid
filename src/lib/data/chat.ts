@@ -1,26 +1,13 @@
 import type {
   AppUser,
-  Conversation,
   ConversationPreview,
   DashboardData,
   Message,
   MessageReaction,
-  StatusPostWithAuthor
+  StatusPostWithAuthor,
+  StoryWithAuthor
 } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
-
-function getConversationPartner(
-  conversation: Conversation,
-  currentUserId: string,
-  users: AppUser[]
-) {
-  const partnerId =
-    conversation.user_one_id === currentUserId
-      ? conversation.user_two_id
-      : conversation.user_one_id;
-
-  return users.find((user) => user.id === partnerId) ?? null;
-}
 
 export async function getDashboardData(selectedConversationId?: string | null): Promise<DashboardData> {
   const supabase = await createClient();
@@ -33,21 +20,31 @@ export async function getDashboardData(selectedConversationId?: string | null): 
   }
 
   // 1. Fetch current user, all other users, and conversations where the current user is a member
-  const [{ data: currentUser }, { data: users }, { data: conversations }, { data: posts }] =
-    await Promise.all([
-      supabase.from("users").select("*").eq("id", authUser.id).single(),
-      supabase.from("users").select("*").neq("id", authUser.id).order("username"),
-      supabase
-        .from("conversations")
-        .select("*, conversation_members!inner(user_id)")
-        .eq("conversation_members.user_id", authUser.id)
-        .order("last_message_at", { ascending: false }),
-      supabase
-        .from("status_posts")
-        .select("id, user_id, content, mood, created_at")
-        .order("created_at", { ascending: false })
-        .limit(20)
-    ]);
+  const [
+    { data: currentUser },
+    { data: users },
+    { data: conversations },
+    { data: posts },
+    { data: storiesData }
+  ] = await Promise.all([
+    supabase.from("users").select("*").eq("id", authUser.id).single(),
+    supabase.from("users").select("*").neq("id", authUser.id).order("username"),
+    supabase
+      .from("conversations")
+      .select("*, conversation_members!inner(user_id)")
+      .eq("conversation_members.user_id", authUser.id)
+      .order("last_message_at", { ascending: false }),
+    supabase
+      .from("status_posts")
+      .select("id, user_id, content, mood, created_at")
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("stories")
+      .select("*, users(*)")
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+  ]);
 
   if (!currentUser) {
     throw new Error("Profil utilisateur introuvable");
@@ -152,6 +149,10 @@ export async function getDashboardData(selectedConversationId?: string | null): 
       ? messages.filter((message) => message.conversation_id === selectedId)
       : [],
     selectedConversationId: selectedId,
-    statusPosts
+    statusPosts,
+    activeStories: (storiesData || []).map((s: any) => ({
+      ...s,
+      author: s.users as AppUser
+    })) as StoryWithAuthor[]
   };
 }

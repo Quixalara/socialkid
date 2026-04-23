@@ -8,7 +8,7 @@ export function Textarea({
   return (
     <textarea
       className={cn(
-        "w-full rounded-3xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white outline-none backdrop-blur-md transition placeholder:text-slate-400 focus:border-cyan-300/60 focus:bg-white/15",
+        "w-full rounded-[20px] border border-white/10 bg-white/6 px-4 py-3 text-sm text-white outline-none backdrop-blur-xl transition placeholder:text-slate-500 focus:border-blue-500/70 focus:bg-white/10",
         className
       )}
       {...props}

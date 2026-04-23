@@ -28,7 +28,7 @@ export function ShareProfileButton({ username }: ShareProfileButtonProps) {
     <Button 
       variant="outline" 
       onClick={copyToClipboard}
-      className={copied ? "border-emerald-500 text-emerald-500" : "border-white/10"}
+      className={copied ? "rounded-full border-emerald-500 bg-emerald-500/10 text-emerald-400" : "rounded-full border-white/10 bg-[#2a2f3b]"}
     >
       {copied ? (
         <>

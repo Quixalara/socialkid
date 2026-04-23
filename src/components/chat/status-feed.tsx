@@ -1,65 +1,103 @@
+"use client";
+
 import { formatDistanceToNow } from "date-fns";
-import { Sparkles } from "lucide-react";
+import { Sparkles, MessageSquare, Heart, Share2 } from "lucide-react";
 import type { StatusPostWithAuthor } from "@/lib/types";
 import { Avatar } from "@/components/ui/avatar";
-import { GlassCard } from "@/components/glass-card";
+import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 
 export function StatusFeed({ posts }: { posts: StatusPostWithAuthor[] }) {
-  return (
-    <GlassCard className="p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <p className="text-sm uppercase tracking-[0.3em] text-cyan-200/70">Status feed</p>
-          <h2 className="mt-2 text-xl font-semibold text-white">Le pouls de ton reseau</h2>
-        </div>
-        <div className="rounded-2xl border border-white/15 bg-white/8 p-3 text-cyan-200">
-          <Sparkles className="h-5 w-5" />
-        </div>
-      </div>
+  const router = useRouter();
 
-      <div className="space-y-4">
-        {posts.length ? (
-          posts.map((post) => (
-            <div
-              key={post.id}
-              className="rounded-[24px] border border-white/15 bg-white/8 p-4 transition hover:bg-white/10"
-            >
-              <div className="flex items-start gap-3">
-                <Avatar src={post.author.avatar_url} name={post.author.username} className="h-10 w-10" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-white">{post.author.username}</p>
-                      <p className="text-xs text-slate-400" suppressHydrationWarning>
-                        {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
-                      </p>
-                    </div>
-                    {post.mood && (
-                      <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs text-cyan-100">
+  return (
+    <div className="space-y-6">
+      {posts.length ? (
+        posts.map((post) => (
+          <div
+            key={post.id}
+            className="glass-surface group relative rounded-[30px] p-6 transition-all hover:border-white/10 hover:shadow-2xl hover:shadow-black/40 lg:p-8"
+          >
+            <div className="flex items-start gap-4">
+              <button 
+                onClick={() => router.push(`/u/${post.author.username}`)}
+                className="transition-transform active:scale-95 shrink-0"
+              >
+                <Avatar 
+                  src={post.author.avatar_url} 
+                  name={post.author.username} 
+                  className="h-12 w-12 border border-white/10"
+                />
+              </button>
+              
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-baseline gap-2">
+                    <button 
+                      onClick={() => router.push(`/u/${post.author.username}`)}
+                      className="text-base font-bold text-white hover:text-cyan-400 transition-colors"
+                    >
+                      {post.author.username}
+                    </button>
+                    <span className="text-[10px] text-slate-500 font-medium uppercase tracking-widest" suppressHydrationWarning>
+                      {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
+                    </span>
+                  </div>
+                  
+                  {post.mood && (
+                    <div className="flex items-center gap-1.5 self-start">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#6ea0ff] animate-pulse" />
+                      <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#6ea0ff]/90">
                         {post.mood}
                       </span>
-                    )}
-                  </div>
-                  <p className="mt-3 text-sm leading-6 text-slate-200">{post.content}</p>
-                  {post.image_url && (
-                    <div className="mt-3 overflow-hidden rounded-2xl border border-white/10 shadow-lg">
-                      <img 
-                        src={post.image_url} 
-                        alt="Status attachment" 
-                        className="max-h-[240px] w-full object-cover transition hover:scale-105"
-                      />
                     </div>
                   )}
                 </div>
+
+                <div className="mt-4">
+                  <p className="text-sm leading-relaxed text-slate-300 whitespace-pre-wrap">{post.content}</p>
+                </div>
+
+                {post.image_url && (
+                  <div className="mt-6 overflow-hidden rounded-[26px] border border-white/5 shadow-2xl">
+                    <img 
+                      src={post.image_url} 
+                      alt="Status" 
+                      className="max-h-[500px] w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </div>
+                )}
+
+                <div className="mt-6 flex items-center gap-6 border-t border-white/5 pt-4">
+                  <button className="flex items-center gap-2 text-slate-500 hover:text-rose-400 transition-colors group/stat">
+                    <div className="rounded-xl bg-white/6 p-2 backdrop-blur-xl transition-colors group-hover/stat:bg-rose-400/10">
+                      <Heart className="h-4 w-4" />
+                    </div>
+                    <span className="text-xs font-bold font-mono">0</span>
+                  </button>
+                  <button className="flex items-center gap-2 text-slate-500 hover:text-cyan-400 transition-colors group/stat">
+                    <div className="rounded-xl bg-white/6 p-2 backdrop-blur-xl transition-colors group-hover/stat:bg-cyan-400/10">
+                      <MessageSquare className="h-4 w-4" />
+                    </div>
+                    <span className="text-xs font-bold font-mono">0</span>
+                  </button>
+                  <button className="ml-auto flex items-center gap-2 text-slate-500 hover:text-white transition-colors">
+                    <Share2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             </div>
-          ))
-        ) : (
-          <div className="rounded-[24px] border border-dashed border-white/15 bg-white/5 p-6 text-sm text-slate-400">
-            Aucun statut pour le moment. Lance la vibe avec ton premier post.
           </div>
-        )}
-      </div>
-    </GlassCard>
+        ))
+      ) : (
+        <div className="flex flex-col items-center justify-center rounded-[34px] border border-dashed border-white/10 bg-white/6 px-8 py-20 text-center backdrop-blur-xl">
+          <div className="mb-4 rounded-3xl bg-[#2f6bff]/10 p-4">
+             <Sparkles className="h-8 w-8 text-[#6ea0ff]" />
+          </div>
+          <h3 className="text-xl font-bold text-white mb-2">Le réseau est calme...</h3>
+          <p className="text-sm text-slate-500 max-w-xs">Soyez celui qui réveille SocialKid ! Partagez votre humeur dès maintenant.</p>
+        </div>
+      )}
+    </div>
   );
 }

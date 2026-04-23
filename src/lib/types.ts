@@ -6,6 +6,7 @@ export interface AppUser {
   username: string;
   avatar_url: string | null;
   bio: string | null;
+  profile_views: number;
   last_seen_at: string | null;
   created_at: string;
 }
@@ -16,8 +17,6 @@ export interface Conversation {
   name: string | null;
   avatar_url: string | null;
   theme: string;
-  user_one_id?: string | null;
-  user_two_id?: string | null;
   created_at: string;
   last_message_at: string;
 }
@@ -38,7 +37,23 @@ export interface Message {
   attachment_type?: string | null;
   status: MessageStatus;
   reactions?: MessageReaction[];
+  reply_to_id?: string | null;
+  reply_to?: Message | null; // For embedded preview
   created_at: string;
+}
+
+export interface Story {
+  id: string;
+  user_id: string;
+  media_url: string;
+  media_type: "image" | "video";
+  caption?: string | null;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface StoryWithAuthor extends Story {
+  author: AppUser;
 }
 
 export interface MessageReaction {
@@ -82,4 +97,5 @@ export interface DashboardData {
   messages: Message[];
   selectedConversationId: string | null;
   statusPosts: StatusPostWithAuthor[];
+  activeStories: StoryWithAuthor[];
 }

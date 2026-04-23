@@ -19,7 +19,7 @@ export function Avatar({ src, name, className }: AvatarProps) {
       <img
         src={src}
         alt={name}
-        className={cn("h-11 w-11 rounded-2xl object-cover", className)}
+        className={cn("h-11 w-11 rounded-full object-cover", className)}
       />
     );
   }
@@ -27,7 +27,7 @@ export function Avatar({ src, name, className }: AvatarProps) {
   return (
     <div
       className={cn(
-        "flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-gradient-to-br from-cyan-400/40 to-violet-400/40 text-sm font-semibold text-white",
+        "flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-[#3d7cff] to-[#1f57e7] text-sm font-semibold text-white",
         className
       )}
     >

@@ -12,7 +12,7 @@ export async function generateMetadata({
   const params = await searchParams;
   const data = await getDashboardData(params.conversation);
   
-  const partner = data.conversations.find(c => c.conversationId === data.selectedConversationId)?.partner;
+  const partner = data.conversations.find((c: any) => c.conversationId === data.selectedConversationId)?.partner;
   
   return {
     title: partner ? `Chat avec ${partner.username} | SocialKid` : "Messages | SocialKid",

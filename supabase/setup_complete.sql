@@ -14,6 +14,7 @@ create table if not exists public.users (
   username text not null unique,
   avatar_url text,
   bio text,
+  profile_views int not null default 0,
   last_seen_at timestamptz default now(),
   created_at timestamptz not null default now()
 );
@@ -50,6 +51,7 @@ create table if not exists public.messages (
   attachment_url text,
   attachment_type text,
   status text not null default 'sent' check (status in ('sent', 'seen')),
+  reply_to_id uuid references public.messages(id) on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -72,6 +74,19 @@ create table if not exists public.status_posts (
   image_url text,
   created_at timestamptz not null default now()
 );
+
+-- Table Stories (Éphémère 24h)
+create table if not exists public.stories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.users(id) on delete cascade,
+  media_url text not null,
+  media_type text default 'image',
+  caption text,
+  expires_at timestamptz not null default (now() + interval '24 hours'),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists stories_expires_idx on public.stories (expires_at);
 
 -- 3. INDEXES
 create index if not exists messages_conversation_created_idx on public.messages (conversation_id, created_at);
@@ -107,6 +122,12 @@ create policy "Users can remove reaction" on public.message_reactions for delete
 -- POLITIQUES STATUTS
 create policy "Authenticated users can read statuses" on public.status_posts for select to authenticated using (true);
 create policy "Users can create own statuses" on public.status_posts for insert to authenticated with check (auth.uid() = user_id);
+
+-- POLITIQUES STORIES
+alter table public.stories enable row level security;
+create policy "Authenticated users can read active stories" on public.stories for select to authenticated using (expires_at > now());
+create policy "Users can post own stories" on public.stories for insert to authenticated with check (auth.uid() = user_id);
+create policy "Users can delete own stories" on public.stories for delete to authenticated using (auth.uid() = user_id);
 
 -- 5. STOCKAGE (POLITIQUES)
 -- NOTE: CREEZ LES BUCKETS 'avatars' ET 'attachments' DANS LA CONSOLE SUPABASE

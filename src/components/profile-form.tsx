@@ -8,12 +8,30 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/lib/hooks/use-toast";
 import type { AppUser } from "@/lib/types";
 import { ImageUpload } from "@/components/ui/image-upload";
-import { User, AlignLeft, AtSign, Save } from "lucide-react";
+import { AlignLeft, AtSign, Save } from "lucide-react";
 import { motion } from "framer-motion";
 
 export function ProfileForm({ profile }: { profile: AppUser }) {
   const [isPending, startTransition] = useTransition();
   const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url ?? "");
+
+  async function handleAvatarUpload(url: string) {
+    setAvatarUrl(url);
+    // Auto-save logic
+    startTransition(async () => {
+      try {
+        const formData = new FormData();
+        formData.set("username", profile.username);
+        formData.set("avatar_url", url);
+        formData.set("bio", profile.bio || "");
+        
+        await updateProfileAction(formData);
+        toast.success("Photo mise à jour", "Votre nouvel avatar a été enregistré.");
+      } catch (error: any) {
+        toast.error("Erreur auto-save", error.message);
+      }
+    });
+  }
 
   async function handleSubmit(formData: FormData) {
     startTransition(async () => {
@@ -38,11 +56,12 @@ export function ProfileForm({ profile }: { profile: AppUser }) {
         <ImageUpload 
           bucket="avatars" 
           previewUrl={avatarUrl}
-          onUploadComplete={(url) => setAvatarUrl(url)} 
+          onUploadComplete={handleAvatarUpload} 
           className="w-40 h-40"
           label="Changer Photo"
+          autoSave={true}
         />
-        <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.3em] text-cyan-400">Cliquez pour modifier l'image</p>
+        <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.3em] text-[#6ea0ff]">Cliquez pour modifier l'image</p>
       </div>
 
       <div className="space-y-6">
@@ -55,7 +74,7 @@ export function ProfileForm({ profile }: { profile: AppUser }) {
             name="username" 
             defaultValue={profile?.username} 
             placeholder="Ton alias..."
-            className="h-12 bg-white/5 border-white/10 rounded-2xl focus:border-cyan-400/50 transition-all text-lg font-medium"
+            className="h-12 rounded-[18px] border-white/8 bg-[#2a2f3b] text-lg font-medium focus:border-[#2f6bff]/50"
             disabled={isPending}
             required
           />
@@ -71,15 +90,15 @@ export function ProfileForm({ profile }: { profile: AppUser }) {
             defaultValue={profile?.bio ?? ""} 
             placeholder="Dis-nous qui tu es en quelques mots..."
             rows={4} 
-            className="bg-white/5 border-white/10 rounded-2xl focus:border-cyan-400/50 transition-all resize-none text-base leading-relaxed"
+            className="resize-none rounded-[18px] border-white/8 bg-[#2a2f3b] text-base leading-relaxed focus:border-[#2f6bff]/50"
             disabled={isPending} 
           />
         </div>
       </div>
 
-      <Button type="submit" className="w-full h-14 bg-cyan-500 hover:bg-cyan-400 text-black font-bold rounded-2xl shadow-lg shadow-cyan-500/20 active:scale-[0.98] transition-all" disabled={isPending}>
+      <Button type="submit" className="h-14 w-full rounded-full text-white" disabled={isPending}>
         {isPending ? (
-          <span className="flex items-center gap-2">Exploration...</span>
+          <span className="flex items-center gap-2">Mise à jour...</span>
         ) : (
           <span className="flex items-center gap-2">
             <Save className="h-5 w-5" />

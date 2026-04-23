@@ -15,14 +15,17 @@
   "dependencies": {
     "@supabase/ssr": "0.5.2",
     "@supabase/supabase-js": "2.49.8",
+    "@types/simple-peer": "^9.11.9",
     "clsx": "2.1.1",
     "date-fns": "3.6.0",
     "framer-motion": "^12.38.0",
     "gh": "^2.8.9",
+    "link-preview-js": "^4.0.0",
     "lucide-react": "0.475.0",
     "next": "14.2.30",
     "react": "18.2.0",
     "react-dom": "18.2.0",
+    "simple-peer": "^9.11.1",
     "tailwind-merge": "2.6.0",
     "vercel": "^51.2.1",
     "zustand": "^5.0.12"
