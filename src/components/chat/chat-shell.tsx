@@ -1,26 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatDistanceToNow } from "date-fns";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { Menu, Phone, Video } from "lucide-react";
+import { Phone, Video, ChevronLeft, MessageCircle, MoreVertical } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
 import type { DashboardData, Message } from "@/lib/types";
 import { createClient } from "@/lib/supabase/browser";
-import { markConversationSeenAction, publishStatusAction, updateConversationThemeAction } from "@/app/actions";
+import { markConversationSeenAction } from "@/app/actions";
 import { cn } from "@/lib/utils";
 import { GlassCard } from "@/components/glass-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { MessageInput } from "@/components/chat/message-input";
 import { MessageList } from "@/components/chat/message-list";
 import { Sidebar } from "@/components/chat/sidebar";
-import { StatusFeed } from "@/components/chat/status-feed";
-import { TypingIndicator } from "@/components/chat/typing-indicator";
-import { ImageUpload } from "@/components/ui/image-upload";
-import { toast } from "@/lib/hooks/use-toast";
-import type { StatusPost, StatusPostWithAuthor } from "@/lib/types";
 
 interface ChatShellProps {
   initialData: DashboardData;
@@ -31,13 +25,9 @@ export function ChatShell({ initialData }: ChatShellProps) {
   const supabase = useMemo(() => createClient(), []);
   const conversationChannelRef = useRef<RealtimeChannel | null>(null);
   const [messages, setMessages] = useState<Message[]>(initialData.messages);
-  const [statusPosts, setStatusPosts] = useState<StatusPostWithAuthor[]>(initialData.statusPosts);
   const [typingUsers, setTypingUsers] = useState<string[]>([]);
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [statusImageUrl, setStatusImageUrl] = useState<string | null>(null);
-  const [isPublishing, setIsPublishing] = useState(false);
-  const [statusText, setStatusText] = useState("");
+  const [mobileView, setMobileView] = useState<"inbox" | "chat">("inbox");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const activeConversation = initialData.conversations.find(
@@ -50,9 +40,11 @@ export function ChatShell({ initialData }: ChatShellProps) {
 
   useEffect(() => {
     if (!initialData.selectedConversationId) {
+      setMobileView("inbox");
       return;
     }
 
+    setMobileView("chat");
     void markConversationSeenAction(initialData.selectedConversationId);
   }, [initialData.selectedConversationId]);
 
@@ -84,46 +76,6 @@ export function ChatShell({ initialData }: ChatShellProps) {
   }, [initialData.currentUser.id, supabase]);
 
   useEffect(() => {
-    const channel = supabase
-      .channel("public:status_posts")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "status_posts"
-        },
-        (payload) => {
-          const newPost = payload.new as StatusPost;
-          const allUsers = [initialData.currentUser, ...initialData.users];
-          const author = allUsers.find((u) => u.id === newPost.user_id);
-
-          if (author) {
-            const postWithAuthor: StatusPostWithAuthor = {
-              ...newPost,
-              author
-            };
-
-            setStatusPosts((prev) => {
-              const exists = prev.some((p) => p.id === postWithAuthor.id);
-              if (exists) return prev;
-              return [postWithAuthor, ...prev];
-            });
-
-            if (newPost.user_id !== initialData.currentUser.id) {
-              toast.info(`${author.username} a posté un nouveau statut`, newPost.content);
-            }
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [initialData.currentUser, initialData.users, supabase]);
-
-  useEffect(() => {
     if (!initialData.selectedConversationId) {
       return;
     }
@@ -143,23 +95,6 @@ export function ChatShell({ initialData }: ChatShellProps) {
             const exists = prev.some((item) => item.id === payload.new.id);
             return exists ? prev : [...prev, { ...payload.new as Message, reactions: [] }];
           });
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "message_reactions"
-        },
-        () => {
-          // Simplest way is a full refresh of dashboard data or a local update.
-          // For now we'll just re-sync if the user refresh, but let's try to be smart.
-          // Realtime for reactions is enabled, but we need to update the local messages state.
-          // I will use a simple window reload or a re-fetch if I had another action.
-          // Better: set up another subscription or just let the user see it on re-render.
-          // Actually, I'll add a refresh logic here.
-          router.refresh(); 
         }
       )
       .on("broadcast", { event: "typing" }, (payload) => {
@@ -191,13 +126,7 @@ export function ChatShell({ initialData }: ChatShellProps) {
   }, [messages]);
 
   const publishTypingState = async (isTyping: boolean) => {
-    if (!initialData.selectedConversationId) {
-      return;
-    }
-
-    if (!conversationChannelRef.current) {
-      return;
-    }
+    if (!initialData.selectedConversationId || !conversationChannelRef.current) return;
 
     await conversationChannelRef.current.send({
       type: "broadcast",
@@ -211,183 +140,129 @@ export function ChatShell({ initialData }: ChatShellProps) {
   };
 
   return (
-    <div className="flex min-h-screen gap-6 p-4 sm:p-6">
-      <button
-        type="button"
-        onClick={() => setSidebarOpen((value) => !value)}
-        className="fixed left-4 top-4 z-30 rounded-2xl border border-white/20 bg-slate-950/70 p-3 text-white backdrop-blur-md lg:hidden"
-      >
-        <Menu className="h-5 w-5" />
-      </button>
+    <div className="flex h-[100dvh] flex-col bg-[#050814] text-white overflow-hidden lg:h-screen lg:flex-row lg:gap-6 lg:p-6">
+      
+      {/* Mobile Top Bar */}
+      <div className="flex items-center justify-between border-b border-white/10 bg-black/40 p-4 backdrop-blur-xl lg:hidden">
+        {mobileView === "chat" ? (
+          <button onClick={() => router.push("/chat")} className="flex items-center gap-2 text-cyan-400">
+            <ChevronLeft className="h-6 w-6" />
+            <span className="text-sm font-medium">Inbox</span>
+          </button>
+        ) : (
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-8 rounded-lg bg-cyan-400/20 flex items-center justify-center border border-cyan-400/30">
+              <span className="text-cyan-400 font-bold text-xs">SK</span>
+            </div>
+            <h1 className="text-lg font-bold">SocialKid</h1>
+          </div>
+        )}
+        
+        <div className="flex items-center gap-3">
+          <button onClick={() => router.push("/profile")} className="transition-transform active:scale-95">
+            <Avatar 
+               src={initialData.currentUser.avatar_url} 
+               name={initialData.currentUser.username} 
+               className="h-8 w-8 border border-white/20"
+            />
+          </button>
+        </div>
+      </div>
 
-      <aside
-        className={`fixed inset-y-4 left-4 z-20 w-[320px] transition lg:static lg:block lg:w-[340px] ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-[120%] lg:translate-x-0"
-        }`}
-      >
-        <Sidebar
-          conversations={initialData.conversations}
-          users={initialData.users}
-          selectedConversationId={initialData.selectedConversationId}
-          onlineUserIds={onlineUserIds}
-        />
-      </aside>
+      <div className="flex flex-1 overflow-hidden lg:gap-6">
+        
+        {/* Sidebar / Inbox */}
+        <aside
+          className={cn(
+            "fixed inset-0 z-20 flex flex-col bg-[#050814] transition-all duration-300 lg:static lg:z-0 lg:flex lg:w-[360px] lg:bg-transparent",
+            (mobileView === "inbox" || !initialData.selectedConversationId) ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          )}
+        >
+          <Sidebar
+            conversations={initialData.conversations}
+            users={initialData.users}
+            selectedConversationId={initialData.selectedConversationId}
+            onlineUserIds={onlineUserIds}
+          />
+        </aside>
 
-      <div className="grid flex-1 gap-6 xl:grid-cols-[minmax(0,1.6fr)_360px]">
-        <GlassCard className="flex min-h-[82vh] flex-col p-4 sm:p-6">
-          {activeConversation ? (
-            <>
-              <div className="mb-5 flex items-center justify-between gap-3 border-b border-white/10 pb-4">
-                <div className="flex items-center gap-3">
-                  <Avatar
-                    src={activeConversation.type === "dm" ? activeConversation.partner?.avatar_url : activeConversation.avatar_url}
-                    name={activeConversation.type === "dm" ? activeConversation.partner?.username || "U" : (activeConversation.name || "G")}
-                    className="h-12 w-12"
+        {/* Chat Window */}
+        <main
+          className={cn(
+             "flex flex-1 flex-col transition-all duration-300",
+             (mobileView === "chat" && initialData.selectedConversationId) ? "translate-x-0" : "translate-x-full lg:translate-x-0",
+             "fixed inset-0 z-30 bg-[#050814] lg:static lg:z-0 lg:bg-transparent"
+          )}
+        >
+          <GlassCard className="flex flex-1 flex-col overflow-hidden border-none shadow-none lg:rounded-[32px] lg:border lg:border-white/10 lg:shadow-2xl">
+            {activeConversation ? (
+              <>
+                <div className="flex items-center justify-between border-b border-white/5 bg-white/4 p-4 lg:p-6 backdrop-blur-md">
+                  <div className="flex items-center gap-3">
+                    <Avatar
+                      src={activeConversation.type === "dm" ? activeConversation.partner?.avatar_url : activeConversation.avatar_url}
+                      name={activeConversation.type === "dm" ? activeConversation.partner?.username || "U" : (activeConversation.name || "G")}
+                      className="h-10 w-10 lg:h-12 lg:w-12 border border-white/10"
+                    />
+                    <div>
+                      <h2 className="text-sm font-semibold lg:text-lg">
+                        {activeConversation.type === "dm" ? activeConversation.partner?.username : activeConversation.name}
+                      </h2>
+                      <div className="flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                        <p className="text-[10px] text-slate-400 lg:text-xs">En ligne</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 lg:gap-3">
+                     <Button variant="ghost" size="icon" className="text-slate-400 hover:text-white lg:h-11 lg:w-11">
+                       <Phone className="h-5 w-5" />
+                     </Button>
+                     <Button variant="ghost" size="icon" className="text-slate-400 hover:text-white lg:h-11 lg:w-11">
+                       <Video className="h-5 w-5" />
+                     </Button>
+                     <Button variant="ghost" size="icon" className="text-slate-400 hover:text-white lg:h-11 lg:w-11">
+                       <MoreVertical className="h-5 w-5" />
+                     </Button>
+                  </div>
+                </div>
+
+                <div ref={scrollRef} className="hide-scrollbar flex-1 space-y-4 overflow-y-auto p-4 lg:p-8 bg-black/20">
+                  <MessageList 
+                     currentUser={initialData.currentUser} 
+                     messages={messages} 
+                     theme={activeConversation.theme}
+                     members={activeConversation.members}
                   />
-                  <div>
-                    <h2 className="text-lg font-semibold text-white">
-                      {activeConversation.type === "dm" ? activeConversation.partner?.username : activeConversation.name}
-                    </h2>
-                    <p className="text-sm text-slate-300">
-                      {activeConversation.type === "dm" && activeConversation.partner
-                        ? onlineUserIds.includes(activeConversation.partner.id)
-                          ? "En ligne"
-                          : activeConversation.partner.last_seen_at
-                            ? `Vu ${formatDistanceToNow(new Date(activeConversation.partner.last_seen_at), { addSuffix: true })}`
-                            : "Hors ligne"
-                        : `${activeConversation.members?.length || 0} membres`}
+                </div>
+
+                <div className="border-t border-white/10 bg-black/40 p-4 lg:p-6 backdrop-blur-lg">
+                  {typingUsers.length > 0 && (
+                    <p className="mb-2 text-[10px] text-cyan-400 animate-pulse font-medium">
+                      {typingUsers.join(", ")} {typingUsers.length > 1 ? "écrivent" : "écrit"}...
                     </p>
-                  </div>
+                  )}
+                  <MessageInput
+                    conversationId={activeConversation.conversationId}
+                    onTyping={(value) => void publishTypingState(value)}
+                  />
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="mr-2 flex items-center gap-1.5 rounded-2xl border border-white/10 bg-white/5 p-1">
-                    {["default", "amethyst", "emerald", "ruby", "amber"].map((t) => (
-                      <button
-                        key={t}
-                        onClick={async () => {
-                          const formData = new FormData();
-                          formData.set("conversationId", activeConversation.conversationId);
-                          formData.set("theme", t);
-                          await updateConversationThemeAction(formData);
-                          toast.success("Thème mis à jour");
-                        }}
-                        className={cn(
-                          "h-6 w-6 rounded-full border transition hover:scale-110",
-                          t === "default" && "bg-cyan-400 border-cyan-300",
-                          t === "amethyst" && "bg-purple-400 border-purple-300",
-                          t === "emerald" && "bg-emerald-400 border-emerald-300",
-                          t === "ruby" && "bg-rose-400 border-rose-300",
-                          t === "amber" && "bg-amber-400 border-amber-300",
-                          activeConversation.theme === t ? "border-white scale-110 shadow-lg" : "border-transparent opacity-60"
-                        )}
-                      />
-                    ))}
-                  </div>
-                  <Button variant="ghost" className="h-11 w-11 rounded-2xl px-0">
-                    <Phone className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" className="h-11 w-11 rounded-2xl px-0">
-                    <Video className="h-4 w-4" />
-                  </Button>
+              </>
+            ) : (
+              <div className="hidden flex-1 flex-col items-center justify-center p-12 text-center lg:flex bg-black/20">
+                <div className="mb-8 rounded-[40px] bg-gradient-to-br from-cyan-400/20 to-blue-500/20 p-10 border border-white/10">
+                  <MessageCircle className="h-16 w-16 text-cyan-400" />
                 </div>
-              </div>
-
-              <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto pr-1 scroll-smooth">
-                <MessageList 
-                   currentUser={initialData.currentUser} 
-                   messages={messages} 
-                   theme={activeConversation.theme}
-                   members={activeConversation.members}
-                />
-              </div>
-
-              <div className="mt-5 space-y-3 border-t border-white/10 pt-4">
-                {typingUsers.length > 0 && (
-                   <p className="text-[11px] animate-pulse text-cyan-300">
-                     {typingUsers.join(", ")} {typingUsers.length > 1 ? "écrivent..." : "écrit..."}
-                   </p>
-                )}
-                <MessageInput
-                  conversationId={activeConversation.conversationId}
-                  onTyping={(value) => {
-                    void publishTypingState(value);
-                  }}
-                />
-              </div>
-            </>
-          ) : (
-            <div className="flex flex-1 items-center justify-center text-center">
-              <div className="max-w-md space-y-4">
-                <h2 className="text-3xl font-semibold text-white">Ton espace de discussion</h2>
-                <p className="text-slate-300">
-                  Choisis un contact dans la sidebar ou cree une nouvelle conversation pour demarrer.
+                <h2 className="text-4xl font-bold bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
+                  Sélectionnez une discussion
+                </h2>
+                <p className="mt-6 max-w-sm text-slate-400 leading-relaxed text-lg">
+                  Commencez à discuter en choisissant un contact dans la liste à gauche ou en créant un groupe.
                 </p>
               </div>
-            </div>
-          )}
-        </GlassCard>
-
-        <div className="space-y-6">
-          <GlassCard className="p-5">
-            <div className="mb-4">
-              <p className="text-xs uppercase tracking-[0.35em] text-cyan-100/70">Quick post</p>
-              <h2 className="mt-2 text-xl font-semibold text-white">Partager un status</h2>
-            </div>
-            <form
-              className="space-y-3"
-              action={async (formData) => {
-                setIsPublishing(true);
-                try {
-                  formData.set("content", statusText);
-                  if (statusImageUrl) {
-                    formData.set("image_url", statusImageUrl);
-                  }
-                  await publishStatusAction(formData);
-                  setStatusText("");
-                  setStatusImageUrl(null);
-                  toast.success("Statut partagé !", "Ta communauté est au courant.");
-                } catch (error) {
-                  toast.error("Échec de la publication", "Veuillez réessayer plus tard.");
-                } finally {
-                  setIsPublishing(false);
-                }
-              }}
-            >
-              {statusImageUrl && (
-                <div className="relative group">
-                  <img src={statusImageUrl} alt="Status" className="w-full h-32 object-cover rounded-xl" />
-                  <button 
-                    onClick={() => setStatusImageUrl(null)}
-                    className="absolute top-2 right-2 bg-slate-950/80 p-1 rounded-full opacity-0 group-hover:opacity-100 transition"
-                  >
-                    <ImageUpload bucket="attachments" onUploadComplete={(url) => setStatusImageUrl(url)} label="" className="hidden" />
-                    <span className="text-white text-[10px] px-1">Retirer</span>
-                  </button>
-                </div>
-              )}
-              <div className="flex gap-2">
-                <ImageUpload 
-                  bucket="attachments" 
-                  onUploadComplete={(url) => setStatusImageUrl(url)} 
-                  label="" 
-                  className="w-12"
-                />
-                <Input
-                  value={statusText}
-                  onChange={(event) => setStatusText(event.target.value)}
-                  placeholder="Je build quelque chose de magnifique..."
-                  disabled={isPublishing}
-                  className="flex-1"
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={(!statusText.trim() && !statusImageUrl) || isPublishing}>
-                {isPublishing ? "Publication..." : "Publier"}
-              </Button>
-            </form>
+            )}
           </GlassCard>
-
-          <StatusFeed posts={statusPosts} />
-        </div>
+        </main>
       </div>
     </div>
   );

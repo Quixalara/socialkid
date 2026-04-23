@@ -1,0 +1,18 @@
+{
+  "name": "SocialKid",
+  "short_name": "SocialKid",
+  "description": "Réseau social premium avec chat temps réel et interface glassmorphism.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050814",
+  "theme_color": "#22d3ee",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "orientation": "portrait"
+}

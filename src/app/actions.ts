@@ -26,26 +26,17 @@ export async function signupAction(formData: FormData) {
 
     const { data, error } = await supabase.auth.signUp({
       email,
-      password
+      password,
+      options: {
+        data: {
+          username,
+          avatar_url: avatarUrl
+        }
+      }
     });
 
     if (error) {
       return { error: error.message };
-    }
-
-    if (data.user) {
-      const { error: profileError } = await supabase.from("users").upsert({
-        id: data.user.id,
-        email,
-        username,
-        avatar_url: avatarUrl,
-        bio: "Disponible pour chatter en mode glass.",
-        last_seen_at: new Date().toISOString()
-      });
-
-      if (profileError) {
-        return { error: profileError.message };
-      }
     }
   } catch (error) {
     return { error: normalizeError(error) };
@@ -99,21 +90,25 @@ export async function createConversationAction(formData: FormData) {
   }
 
   // Check if a DM already exists between these two
-  const { data: existingMember } = await supabase
+  const { data: partnerConvos } = await supabase
     .from("conversation_members")
-    .select("conversation_id, conversations!inner(type)")
-    .eq("user_id", user.id)
-    .eq("conversations.type", "dm")
-    .filter("conversation_id", "in", (
-      await supabase
-        .from("conversation_members")
-        .select("conversation_id")
-        .eq("user_id", partnerId)
-    ).data?.map(m => m.conversation_id) || [])
-    .maybeSingle();
+    .select("conversation_id")
+    .eq("user_id", partnerId);
 
-  if (existingMember?.conversation_id) {
-    redirect(`/chat?conversation=${existingMember.conversation_id}`);
+  const partnerConvoIds = partnerConvos?.map(m => m.conversation_id) || [];
+
+  if (partnerConvoIds.length > 0) {
+    const { data: existingMember } = await supabase
+      .from("conversation_members")
+      .select("conversation_id, conversations!inner(type)")
+      .eq("user_id", user.id)
+      .eq("conversations.type", "dm")
+      .in("conversation_id", partnerConvoIds)
+      .maybeSingle();
+
+    if (existingMember?.conversation_id) {
+      redirect(`/chat?conversation=${existingMember.conversation_id}`);
+    }
   }
 
   // Create new DM conversation
@@ -374,5 +369,6 @@ export async function publishStatusAction(formData: FormData) {
   });
 
   revalidatePath("/chat");
+  revalidatePath("/feed");
   revalidatePath("/profile");
 }

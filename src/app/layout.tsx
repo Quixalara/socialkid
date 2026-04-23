@@ -6,6 +6,8 @@ import "./globals.css";
 import { createClient } from "@/lib/supabase/server";
 import { logoutAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/toaster";
+import { BottomNav } from "@/components/ui/bottom-nav";
 
 const displayFont = Space_Grotesk({
   variable: "--font-display",
@@ -19,10 +21,16 @@ const bodyFont = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: "SocialKid",
-  description: "Reseau social premium avec chat temps reel et interface glassmorphism."
+  description: "Reseau social premium avec chat temps reel et interface glassmorphism.",
+  manifest: "/manifest.json",
+  themeColor: "#22d3ee",
+  viewport: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "SocialKid"
+  }
 };
-
-import { Toaster } from "@/components/ui/toaster";
 
 export default async function RootLayout({
   children
@@ -35,51 +43,65 @@ export default async function RootLayout({
   } = await supabase.auth.getUser();
 
   return (
-    <html lang="fr">
-      <body className={`${displayFont.variable} ${bodyFont.variable} bg-mesh-dark font-[family-name:var(--font-body)]`}>
-        <div className="min-h-screen">
-          <header className="sticky top-0 z-20 border-b border-white/10 bg-slate-950/30 backdrop-blur-xl">
-            <div className="mx-auto flex max-w-[1600px] items-center justify-between px-4 py-4 sm:px-6">
-              <Link href="/" className="flex items-center gap-3">
-                <div className="rounded-2xl border border-white/20 bg-white/10 px-3 py-2 text-sm font-semibold tracking-[0.3em] text-cyan-100">
+    <html lang="fr" className="hide-scrollbar">
+      <body className={`${displayFont.variable} ${bodyFont.variable} bg-[#050814] font-[family-name:var(--font-body)] overflow-x-hidden`}>
+        <div className="flex min-h-screen flex-col">
+          {/* Header - Desktop Only */}
+          <header className="sticky top-0 z-50 hidden border-b border-white/5 bg-black/40 backdrop-blur-xl lg:block">
+            <div className="mx-auto flex max-w-[1600px] items-center justify-between px-6 py-4">
+              <Link href="/" className="flex items-center gap-3 group">
+                <div className="rounded-2xl border border-white/20 bg-white/10 px-3 py-2 text-sm font-semibold tracking-[0.3em] text-cyan-300 transition-all group-hover:bg-cyan-400 group-hover:text-black">
                   SK
                 </div>
                 <div>
-                  <p className="font-[family-name:var(--font-display)] text-lg font-semibold text-white">
+                  <p className="font-[family-name:var(--font-display)] text-lg font-bold text-white">
                     SocialKid
-                  </p>
-                  <p className="text-xs uppercase tracking-[0.3em] text-slate-400">
-                    chat glass realtime
                   </p>
                 </div>
               </Link>
 
-              <nav className="flex items-center gap-2 text-sm text-slate-200">
+              <nav className="flex items-center gap-6 text-sm">
                 {user ? (
                   <>
-                    <Link href="/chat" className="rounded-full px-3 py-2 transition hover:bg-white/10">
-                      Chat
-                    </Link>
-                    <Link href="/profile" className="rounded-full px-3 py-2 transition hover:bg-white/10">
-                      Profil
-                    </Link>
+                    <Link href="/chat" className="text-slate-400 transition hover:text-white">Chat</Link>
+                    <Link href="/profile" className="text-slate-400 transition hover:text-white">Profil</Link>
                     <form action={logoutAction}>
-                      <Button type="submit" variant="outline">
-                        Deconnexion
+                      <Button type="submit" variant="ghost" className="text-slate-400 hover:text-white">
+                        Déconnexion
                       </Button>
                     </form>
                   </>
                 ) : (
-                  <Link href="/auth" className="rounded-full px-3 py-2 transition hover:bg-white/10">
-                    Connexion
+                  <Link href="/auth">
+                    <Button variant="outline" className="border-cyan-400/30 text-cyan-300">Connexion</Button>
                   </Link>
                 )}
               </nav>
             </div>
           </header>
-          {children}
+
+          <main className="flex-1 pb-20 lg:pb-0">
+            {children}
+          </main>
+
+          {user && <BottomNav />}
           <Toaster />
         </div>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                  navigator.serviceWorker.register('/sw.js').then(function(registration) {
+                    console.log('Worker registration successful', registration.scope);
+                  }, function(err) {
+                    console.log('Worker registration failed', err);
+                  });
+                });
+              }
+            `,
+          }}
+        />
       </body>
     </html>
   );

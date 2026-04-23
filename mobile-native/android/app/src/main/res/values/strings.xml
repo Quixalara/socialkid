@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SocialKid</string>
+    <string name="title_activity_main">SocialKid</string>
+    <string name="package_name">com.socialkid.app</string>
+    <string name="custom_url_scheme">com.socialkid.app</string>
+</resources>
